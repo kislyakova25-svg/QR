@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Генератор QR-кодов</title>
+<meta name="description" content="Бесплатный генератор QR-кодов: ссылки, Wi-Fi, контакты, email, SMS, звонки. Скачивание в PNG, SVG, JPEG и PDF.">
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--text:#1a1a1a;--muted:#6b6b66;--border:rgba(0,0,0,.12);--strong:rgba(0,0,0,.25);--accent:#1a1a1a;--on-accent:#fff;--danger:#c0392b;--well:#efeee9}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--card:#1e1e1e;--text:#ededed;--muted:#9a9a95;--border:rgba(255,255,255,.1);--strong:rgba(255,255,255,.25);--accent:#ededed;--on-accent:#141414;--danger:#ff7b6b;--well:#262626}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:26px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:680px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:16px}}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input[type=text],select,textarea{width:100%;font:inherit;font-size:15px;color:var(--text);background:transparent;border:1px solid var(--strong);border-radius:8px;padding:8px 10px}
+input[type=text],select{height:40px}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #3b82f6;outline-offset:1px}
+select option{background:var(--card);color:var(--text)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.check{display:flex;align-items:center;gap:8px;color:var(--text);font-size:15px;margin-top:4px}
+.sep{border-top:1px solid var(--border);margin-top:18px;padding-top:6px}
+.err{font-size:13px;color:var(--danger);min-height:20px;margin-top:8px}
+.well{background:var(--well);border-radius:12px;padding:20px;display:flex;justify-content:center;align-items:center;min-height:320px}
+#preview{width:100%;max-width:300px}
+#preview img{width:100%;display:block}
+.empty{font-size:14px;color:var(--muted);text-align:center}
+.dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+button{font:inherit;font-size:14px;height:40px;border-radius:8px;border:1px solid var(--strong);background:transparent;color:var(--text);cursor:pointer}
+button:hover{background:var(--well)}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.info{font-size:12px;color:var(--muted);margin-top:10px}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<main>
+<h1>Генератор QR-кодов</h1>
+<p class="sub">Ссылки, Wi-Fi, контакты, email, SMS и звонки. Всё создаётся прямо в браузере, данные никуда не отправляются.</p>
+<div class="card">
+<div class="grid">
+<div>
+<label for="type">Тип данных</label>
+<select id="type">
+<option value="url">Ссылка или текст</option>
+<option value="wifi">Wi-Fi</option>
+<option value="vcard">Контакт (vCard)</option>
+<option value="email">Email</option>
+<option value="sms">SMS</option>
+<option value="tel">Звонок</option>
+</select>
+<div id="fields"></div>
+<div class="sep">
+<label class="check"><input type="checkbox" id="frame" checked> Рамка с подписью</label>
+<label for="cap">Подпись</label>
+<input type="text" id="cap" value="Отсканируй меня" maxlength="28">
+</div>
+<div class="err" id="err"></div>
+</div>
+<div>
+<div class="well"><div id="preview"></div></div>
+<div class="dl">
+<button class="primary" id="bPNG">PNG</button>
+<button id="bSVG">SVG</button>
+<button id="bJPG">JPEG</button>
+<button id="bPDF">PDF</button>
+</div>
+<div class="info" id="info"></div>
+</div>
+</div>
+</div>
+<footer>QR-коды статичные и работают бессрочно.</footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+if (typeof qrcode !== 'undefined') qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+const $ = id => document.getElementById(id);
+
+const FIELDS = {
+  url:   [['text','Ссылка или текст','area','https://example.com']],
+  wifi:  [['ssid','Название сети','text','MyWiFi'],['pass','Пароль','text',''],['enc','Шифрование','sel',['WPA','WEP','nopass']],['hid','Скрытая сеть','sel',['нет','да']]],
+  vcard: [['fn','Имя','text',''],['ln','Фамилия','text',''],['tel','Телефон','text',''],['mail','Email','text',''],['org','Компания','text',''],['site','Сайт','text','']],
+  email: [['to','Кому','text',''],['subj','Тема','text',''],['body','Текст письма','area','']],
+  sms:   [['num','Номер телефона','text',''],['msg','Сообщение','area','']],
+  tel:   [['num','Номер телефона','text','']]
+};
+
+function buildFields() {
+  const t = $('type').value, box = $('fields');
+  box.innerHTML = '';
+  let pair = null;
+  FIELDS[t].forEach(([k, l, kind, def]) => {
+    const wrap = document.createElement('div');
+    const lab = document.createElement('label');
+    lab.htmlFor = 'f_' + k; lab.textContent = l; wrap.appendChild(lab);
+    let el;
+    if (kind === 'area') { el = document.createElement('textarea'); el.value = def || ''; }
+    else if (kind === 'sel') {
+      el = document.createElement('select');
+      def.forEach(o => { const op = document.createElement('option'); op.value = o; op.textContent = o === 'nopass' ? 'Без пароля' : o; el.appendChild(op); });
+    } else { el = document.createElement('input'); el.type = 'text'; el.value = def || ''; }
+    el.id = 'f_' + k;
+    el.addEventListener('input', render);
+    el.addEventListener('change', render);
+    wrap.appendChild(el);
+    if (t === 'vcard' || t === 'wifi') {
+      if (!pair) { pair = document.createElement('div'); pair.className = 'row2'; box.appendChild(pair); }
+      pair.appendChild(wrap);
+      if (pair.children.length === 2) pair = null;
+    } else box.appendChild(wrap);
+  });
+  render();
+}
+
+const val = k => { const e = $('f_' + k); return e ? e.value.trim() : ''; };
+const esc = s => s.replace(/([\\;,:"])/g, '\\$1');
+
+function payload() {
+  const t = $('type').value;
+  if (t === 'url') { if (!val('text')) throw 'Введите ссылку или текст'; return val('text'); }
+  if (t === 'wifi') {
+    if (!val('ssid')) throw 'Введите название сети';
+    const e = val('enc');
+    return 'WIFI:T:' + e + ';S:' + esc(val('ssid')) + ';' + (e !== 'nopass' ? 'P:' + esc(val('pass')) + ';' : '') + (val('hid') === 'да' ? 'H:true;' : '') + ';';
+  }
+  if (t === 'vcard') {
+    if (!val('fn') && !val('ln')) throw 'Введите имя или фамилию';
+    return ['BEGIN:VCARD','VERSION:3.0','N:' + val('ln') + ';' + val('fn'),'FN:' + (val('fn') + ' ' + val('ln')).trim(),
+      val('org') && 'ORG:' + val('org'), val('tel') && 'TEL:' + val('tel'), val('mail') && 'EMAIL:' + val('mail'),
+      val('site') && 'URL:' + val('site'), 'END:VCARD'].filter(Boolean).join('\n');
+  }
+  if (t === 'email') {
+    if (!val('to')) throw 'Введите адрес получателя';
+    const q = [];
+    if (val('subj')) q.push('subject=' + encodeURIComponent(val('subj')));
+    if (val('body')) q.push('body=' + encodeURIComponent(val('body')));
+    return 'mailto:' + val('to') + (q.length ? '?' + q.join('&') : '');
+  }
+  if (t === 'sms') { if (!val('num')) throw 'Введите номер телефона'; return 'SMSTO:' + val('num') + ':' + val('msg'); }
+  if (t === 'tel') { if (!val('num')) throw 'Введите номер телефона'; return 'tel:' + val('num').replace(/\s/g, ''); }
+}
+
+let cur = null;
+
+function geom(qr) {
+  const n = qr.getModuleCount(), q = n + 8, fr = $('frame').checked, b = fr ? 1.2 : 0, h = fr ? 6 : 0;
+  return { n, q, fr, b, h, W: q + 2 * b, H: q + 2 * b + h };
+}
+function capSize(g, cap) { return Math.min(3, g.W * 0.9 / Math.max(cap.length, 1) * 1.7); }
+
+function svgStr(qr) {
+  const g = geom(qr);
+  let p = '';
+  for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++)
+    if (qr.isDark(r, c)) p += 'M' + (c + 4 + g.b) + ' ' + (r + 4 + g.b) + 'h1v1h-1z';
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + g.W + ' ' + g.H + '" shape-rendering="crispEdges">';
+  if (g.fr) {
+    const raw = $('cap').value;
+    const cap = raw.replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m]));
+    s += '<rect width="' + g.W + '" height="' + g.H + '" rx="2" fill="#111"/>';
+    s += '<rect x="' + g.b + '" y="' + g.b + '" width="' + g.q + '" height="' + g.q + '" rx="1" fill="#fff"/>';
+    s += '<text x="' + g.W / 2 + '" y="' + (g.q + g.b * 2 + g.h / 2) + '" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="' + capSize(g, raw) + '" font-weight="bold" text-anchor="middle" dominant-baseline="middle">' + cap + '</text>';
+  } else s += '<rect width="' + g.W + '" height="' + g.H + '" fill="#fff"/>';
+  return s + '<path d="' + p + '" fill="#111"/></svg>';
+}
+
+function canvasOf(qr, sc) {
+  const g = geom(qr), cv = document.createElement('canvas');
+  cv.width = Math.round(g.W * sc); cv.height = Math.round(g.H * sc);
+  const x = cv.getContext('2d');
+  if (g.fr) {
+    x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height);
+    x.fillStyle = '#fff'; x.fillRect(g.b * sc, g.b * sc, g.q * sc, g.q * sc);
+    const cap = $('cap').value;
+    x.font = 'bold ' + capSize(g, cap) * sc + 'px Arial,Helvetica,sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(cap, cv.width / 2, (g.q + g.b * 2 + g.h / 2) * sc);
+  } else { x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); }
+  x.fillStyle = '#111';
+  for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++)
+    if (qr.isDark(r, c)) x.fillRect(Math.floor((c + 4 + g.b) * sc), Math.floor((r + 4 + g.b) * sc), Math.ceil(sc), Math.ceil(sc));
+  return cv;
+}
+
+function makeQR(data) {
+  let lastErr;
+  for (const lvl of ['M', 'L']) {
+    try { const qr = qrcode(0, lvl); qr.addData(data); qr.make(); qr._lvl = lvl; return qr; }
+    catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+function render() {
+  $('err').textContent = '';
+  if (typeof qrcode === 'undefined') { $('err').textContent = 'Не загрузилась библиотека QR. Проверьте интернет и обновите страницу.'; return; }
+  let data;
+  try { data = payload(); }
+  catch (e) { cur = null; showEmpty(); $('err').textContent = String(e); return; }
+  try {
+    const qr = makeQR(data);
+    cur = qr;
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(new Blob([svgStr(qr)], { type: 'image/svg+xml' }));
+    img.alt = 'QR-код';
+    $('preview').replaceChildren(img);
+    const n = qr.getModuleCount();
+    $('info').textContent = 'Версия ' + ((n - 17) / 4) + ' · ' + n + '×' + n + ' модулей · коррекция ошибок ' + qr._lvl + ' · ' + new TextEncoder().encode(data).length + ' байт';
+  } catch (e) {
+    cur = null; showEmpty();
+    const msg = String(e && e.message || e);
+    $('err').textContent = /overflow|length/i.test(msg)
+      ? 'Слишком много данных: максимум около 2900 байт (примерно 1400 символов кириллицей). Сократите текст.'
+      : 'Не удалось создать QR-код: ' + msg;
+    console.error(e);
+  }
+}
+
+function showEmpty() {
+  $('preview').innerHTML = '<div class="empty">Здесь появится QR-код</div>';
+  $('info').textContent = '';
+}
+
+function save(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function ready() { if (!cur) { $('err').textContent = 'Сначала заполните поля'; return false; } return true; }
+
+$('bPNG').onclick = () => { if (ready()) canvasOf(cur, 16).toBlob(b => save(b, 'qr-code.png'), 'image/png'); };
+$('bJPG').onclick = () => { if (ready()) canvasOf(cur, 16).toBlob(b => save(b, 'qr-code.jpg'), 'image/jpeg', 0.95); };
+$('bSVG').onclick = () => { if (ready()) save(new Blob([svgStr(cur)], { type: 'image/svg+xml' }), 'qr-code.svg'); };
+$('bPDF').onclick = () => {
+  if (!ready()) return;
+  const cv = canvasOf(cur, 16), g = geom(cur), pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  const w = 100, h = w * g.H / g.W;
+  pdf.addImage(cv.toDataURL('image/png'), 'PNG', (210 - w) / 2, 40, w, h);
+  save(pdf.output('blob'), 'qr-code.pdf');
+};
+
+$('type').addEventListener('change', buildFields);
+$('frame').addEventListener('change', render);
+$('cap').addEventListener('input', render);
+buildFields();
+</script>
+</body>
+</html>
